@@ -1,0 +1,32 @@
+# CMake
+build/
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+Makefile
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+
+# IDEs
+.vscode/
+.vs/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+
+# Build artifacts
+*.exe
+*.obj
+*.lib
+*.dll
+*.pdb
+*.exp
+*.ilk
+
+# Python/Misc
+venv/
+__pycache__/
+*.pyc
