@@ -7,7 +7,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 App::App()
     : m_window(sf::VideoMode({1280u, 720u}), "PathForge"),
-      m_grid(m_gridW, m_gridH)
+      m_grid(51, 35)
 {
     m_window.setFramerateLimit(60);
     if (!ImGui::SFML::Init(m_window)) {
