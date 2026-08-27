@@ -24,7 +24,7 @@ message(STATUS "Fetching Dear ImGui...")
 FetchContent_Declare(
     imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
-    GIT_TAG        docking
+    GIT_TAG        v1.91.5
     GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(imgui)
@@ -34,7 +34,7 @@ message(STATUS "Fetching ImGui-SFML...")
 FetchContent_Declare(
     ImGui-SFML
     GIT_REPOSITORY https://github.com/SFML/imgui-sfml.git
-    GIT_TAG        master
+    GIT_TAG        v3.0
     GIT_SHALLOW    TRUE
 )
 set(IMGUI_DIR           ${imgui_SOURCE_DIR} CACHE PATH "" FORCE)
