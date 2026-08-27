@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PathForge — Visual Pathfinding & Procedural Generation Explorer</title>
+    <meta name="description" content="Interactive maze generation and pathfinding algorithm visualizer with side-by-side comparison mode">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #0d0f14;
+            --bg-secondary: #13161d;
+            --bg-panel: rgba(18, 21, 30, 0.92);
+            --bg-card: rgba(25, 29, 40, 0.8);
+            --border: rgba(255, 255, 255, 0.06);
+            --border-hover: rgba(255, 255, 255, 0.12);
+            --text-primary: #e8eaf0;
+            --text-secondary: #8b90a0;
+            --text-dim: #5a5e6e;
+            --accent-blue: #4a9eff;
+            --accent-purple: #7c5cfc;
+            --accent-green: #34d399;
+            --accent-red: #f43f5e;
+            --accent-yellow: #fbbf24;
+            --accent-cyan: #22d3ee;
+            --cell-empty: #1a1d26;
+            --cell-wall: #3a3d4a;
+            --cell-start: #34d399;
+            --cell-end: #f43f5e;
+            --cell-frontier: #4a9eff;
+            --cell-visited: #2a4a7a;
+            --cell-path: #fbbf24;
+            --glow-blue: 0 0 20px rgba(74, 158, 255, 0.3);
+            --glow-purple: 0 0 20px rgba(124, 92, 252, 0.3);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* ── Layout ────────────────────────────────────────────── */
+        #app {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #grid-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background:
+                radial-gradient(ellipse at 30% 20%, rgba(74, 158, 255, 0.04) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, rgba(124, 92, 252, 0.03) 0%, transparent 50%),
+                var(--bg-primary);
+        }
+
+        #comparison-area {
+            flex: 1;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .comp-grid-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .comp-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent-blue);
+            letter-spacing: 0.5px;
+        }
+
+        .comp-stats {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        /* ── Side Panel ────────────────────────────────────────── */
+        #panel {
+            width: 300px;
+            min-width: 300px;
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            overflow-y: auto;
+            padding: 20px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.1) transparent;
+        }
+
+        #panel::-webkit-scrollbar { width: 4px; }
+        #panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+        .panel-title {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+            letter-spacing: -0.5px;
+        }
+
+        .panel-subtitle {
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+            letter-spacing: 0.3px;
+        }
+
+        /* ── Section ───────────────────────────────────────────── */
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            transition: border-color 0.2s;
+        }
+        .section:hover { border-color: var(--border-hover); }
+
+        .section-title {
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--text-dim);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 3px;
+            height: 12px;
+            border-radius: 2px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+        }
+
+        /* ── Controls ──────────────────────────────────────────── */
+        label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        select, input[type="range"] {
+            width: 100%;
+            margin-bottom: 8px;
+        }
+
+        select {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+            padding: 7px 10px;
+            font-size: 12px;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b90a0' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+        }
+        select:hover { border-color: var(--accent-blue); }
+        select:focus { outline: none; border-color: var(--accent-blue); box-shadow: var(--glow-blue); }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255,255,255,0.1);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background: var(--accent-blue);
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(74,158,255,0.4);
+        }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .slider-row input { flex: 1; }
+        .slider-val {
+            font-size: 11px;
+            color: var(--accent-blue);
+            font-weight: 600;
+            min-width: 40px;
+            text-align: right;
+        }
+
+        /* ── Buttons ───────────────────────────────────────────── */
+        .btn {
+            width: 100%;
+            padding: 9px 14px;
+            border: none;
+            border-radius: 8px;
+            font-family: 'Inter', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: 0.3px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            color: white;
+            box-shadow: 0 2px 12px rgba(74,158,255,0.25);
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px rgba(74,158,255,0.35);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--accent-green), #059669);
+            color: white;
+            box-shadow: 0 2px 12px rgba(52,211,153,0.25);
+        }
+        .btn-success:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px rgba(52,211,153,0.35);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            color: white;
+        }
+        .btn-danger:hover { transform: translateY(-1px); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+        .btn-outline:hover {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn-row { display: flex; gap: 6px; margin-bottom: 8px; }
+        .btn-row .btn { flex: 1; padding: 6px 8px; font-size: 11px; }
+
+        /* ── Paint mode ────────────────────────────────────────── */
+        .paint-modes {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        .paint-btn {
+            flex: 1;
+            padding: 6px 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .paint-btn.active {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+            background: rgba(74, 158, 255, 0.1);
+        }
+        .paint-btn:hover:not(.active) { border-color: var(--border-hover); }
+
+        /* ── Stats ─────────────────────────────────────────────── */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        .stat-card {
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+        .stat-val {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--accent-blue);
+            line-height: 1;
+        }
+        .stat-label {
+            font-size: 9px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-top: 4px;
+        }
+
+        /* ── Legend ─────────────────────────────────────────────── */
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10px;
+            color: var(--text-secondary);
+        }
+        .legend-swatch {
+            width: 10px; height: 10px;
+            border-radius: 2px;
+        }
+
+        /* ── Canvas ────────────────────────────────────────────── */
+        canvas {
+            border-radius: 8px;
+            image-rendering: pixelated;
+        }
+
+        /* ── Status bar ────────────────────────────────────────── */
+        .status-bar {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            font-size: 11px;
+            color: var(--text-dim);
+            display: flex;
+            gap: 16px;
+        }
+
+        .status-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 4px;
+        }
+        .status-dot.idle { background: var(--text-dim); }
+        .status-dot.running { background: var(--accent-green); animation: pulse 1s infinite; }
+        .status-dot.done { background: var(--accent-blue); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* ── Comparison mode toggle ────────────────────────────── */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        .toggle-label { font-size: 12px; color: var(--text-secondary); }
+        .toggle {
+            width: 36px; height: 20px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.1);
+            position: relative;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .toggle.on { background: var(--accent-blue); }
+        .toggle::after {
+            content: '';
+            position: absolute;
+            top: 2px; left: 2px;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            background: white;
+            transition: transform 0.2s;
+        }
+        .toggle.on::after { transform: translateX(16px); }
+    </style>
+</head>
+<body>
+<div id="app">
+    <!-- Grid Area -->
+    <div id="grid-area">
+        <canvas id="mainCanvas"></canvas>
+        <div id="comparison-area">
+            <div class="comp-grid-wrapper">
+                <span class="comp-label" id="comp-label-1">BFS</span>
+                <canvas id="compCanvas1"></canvas>
+                <span class="comp-stats" id="comp-stats-1">—</span>
+            </div>
+            <div class="comp-grid-wrapper">
+                <span class="comp-label" id="comp-label-2">A*</span>
+                <canvas id="compCanvas2"></canvas>
+                <span class="comp-stats" id="comp-stats-2">—</span>
+            </div>
+        </div>
+        <div class="status-bar">
+            <span><span class="status-dot idle" id="statusDot"></span><span id="statusText">Idle</span></span>
+            <span id="hoverCoord"></span>
+        </div>
+    </div>
+
+    <!-- Side Panel -->
+    <div id="panel">
+        <div class="panel-title">PathForge</div>
+        <div class="panel-subtitle">Visual Pathfinding & Procedural Generation</div>
+
+        <!-- Grid -->
+        <div class="section">
+            <div class="section-title">Grid</div>
+            <label>Width</label>
+            <div class="slider-row">
+                <input type="range" id="gridW" min="11" max="151" step="2" value="51">
+                <span class="slider-val" id="gridWVal">51</span>
+            </div>
+            <label>Height</label>
+            <div class="slider-row">
+                <input type="range" id="gridH" min="11" max="101" step="2" value="35">
+                <span class="slider-val" id="gridHVal">35</span>
+            </div>
+        </div>
+
+        <!-- Maze Generation -->
+        <div class="section">
+            <div class="section-title">Maze Generation</div>
+            <label>Algorithm</label>
+            <select id="mazeAlgo">
+                <option value="prim">Randomized Prim's</option>
+                <option value="backtrack">Recursive Backtracking</option>
+                <option value="cellular">Cellular Automata (Cave)</option>
+            </select>
+            <button class="btn btn-primary" id="btnGenerate">Generate Maze</button>
+        </div>
+
+        <!-- Pathfinding -->
+        <div class="section">
+            <div class="section-title">Pathfinding</div>
+            <label>Algorithm</label>
+            <select id="pathAlgo">
+                <option value="bfs">Breadth-First Search</option>
+                <option value="dijkstra">Dijkstra's Algorithm</option>
+                <option value="astar">A* Search</option>
+                <option value="greedy">Greedy Best-First</option>
+            </select>
+            <label>Heuristic</label>
+            <select id="heuristic">
+                <option value="manhattan">Manhattan</option>
+                <option value="euclidean">Euclidean</option>
+                <option value="chebyshev">Chebyshev</option>
+            </select>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+                <input type="checkbox" id="allowDiag" style="accent-color:var(--accent-blue)">
+                <label for="allowDiag" style="margin:0;cursor:pointer">Allow Diagonal</label>
+            </div>
+            <button class="btn btn-success" id="btnSolve">Solve</button>
+        </div>
+
+        <!-- Speed -->
+        <div class="section">
+            <div class="section-title">Animation Speed</div>
+            <div class="slider-row">
+                <input type="range" id="speed" min="0" max="200" value="5">
+                <span class="slider-val" id="speedVal">5ms</span>
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-outline" onclick="document.getElementById('speed').value=0;updateSpeedVal()">Instant</button>
+                <button class="btn btn-outline" onclick="document.getElementById('speed').value=2;updateSpeedVal()">Fast</button>
+                <button class="btn btn-outline" onclick="document.getElementById('speed').value=50;updateSpeedVal()">Medium</button>
+                <button class="btn btn-outline" onclick="document.getElementById('speed').value=150;updateSpeedVal()">Slow</button>
+            </div>
+        </div>
+
+        <!-- Paint Mode -->
+        <div class="section">
+            <div class="section-title">Paint Mode</div>
+            <div class="paint-modes">
+                <button class="paint-btn active" data-mode="wall" onclick="setPaintMode('wall',this)">🧱 Wall</button>
+                <button class="paint-btn" data-mode="start" onclick="setPaintMode('start',this)">🟢 Start</button>
+                <button class="paint-btn" data-mode="end" onclick="setPaintMode('end',this)">🔴 End</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-outline" id="btnClearPath">Clear Path</button>
+                <button class="btn btn-danger" id="btnReset">Reset All</button>
+            </div>
+        </div>
+
+        <!-- Comparison Mode -->
+        <div class="section">
+            <div class="section-title">Comparison Mode</div>
+            <div class="toggle-row">
+                <span class="toggle-label">Side-by-Side</span>
+                <div class="toggle" id="compToggle" onclick="toggleComparison()"></div>
+            </div>
+            <div id="compControls" style="display:none">
+                <label>Algorithm 1</label>
+                <select id="compAlgo1">
+                    <option value="bfs">BFS</option>
+                    <option value="dijkstra">Dijkstra</option>
+                    <option value="astar">A*</option>
+                    <option value="greedy">Greedy BFS</option>
+                </select>
+                <label>Algorithm 2</label>
+                <select id="compAlgo2">
+                    <option value="bfs">BFS</option>
+                    <option value="dijkstra">Dijkstra</option>
+                    <option value="astar" selected>A*</option>
+                    <option value="greedy">Greedy BFS</option>
+                </select>
+                <button class="btn btn-primary" id="btnCompare">Compare!</button>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="section">
+            <div class="section-title">Stats</div>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-val" id="statNodes">0</div>
+                    <div class="stat-label">Nodes</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-val" id="statPath">0</div>
+                    <div class="stat-label">Path Len</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-val" id="statTime">0</div>
+                    <div class="stat-label">Time (ms)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-val" id="statState">Idle</div>
+                    <div class="stat-label">State</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="section">
+            <div class="section-title">Legend</div>
+            <div class="legend">
+                <div class="legend-item"><div class="legend-swatch" style="background:var(--cell-empty)"></div>Empty</div>
+                <div class="legend-item"><div class="legend-swatch" style="background:var(--cell-wall)"></div>Wall</div>
+                <div class="legend-item"><div class="legend-swatch" style="background:var(--cell-start)"></div>Start</div>
+                <div class="legend-item"><div class="legend-swatch" style="background:var(--cell-end)"></div>End</div>
+                <div class="legend-item"><div class="legend-swatch" style="background:var(--cell-frontier)"></div>Frontier</div>
+                <div class="legend-item"><div class="legend-swatch" style="background:var(--cell-visited)"></div>Visited</div>
+                <div class="legend-item"><div class="legend-swatch" style="background:var(--cell-path)"></div>Path</div>
+            </div>
+        </div>
+
+        <div style="text-align:center;margin-top:8px">
+            <span style="font-size:10px;color:var(--text-dim)">LMB: paint · RMB: erase · Space: step</span>
+        </div>
+    </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+// Constants
+// ═══════════════════════════════════════════════════════════════════════
+const EMPTY = 0, WALL = 1, START = 2, END = 3, FRONTIER = 4, VISITED = 5, PATH = 6;
+const COLORS = {
+    [EMPTY]:    '#1a1d26', [WALL]:     '#3a3d4a',
+    [START]:    '#34d399', [END]:      '#f43f5e',
+    [FRONTIER]: '#4a9eff', [VISITED]:  '#2a4a7a',
+    [PATH]:     '#fbbf24',
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════════════
+let gridW = 51, gridH = 35;
+let grid = [];
+let startPos = null, endPos = null;
+let paintMode = 'wall';
+let appState = 'idle'; // idle | generating | ready | solving | solved
+let comparisonMode = false;
+
+// Animation
+let snapshots = [];
+let snapIdx = 0;
+let animTimer = null;
+
+// Canvas
+const mainCanvas = document.getElementById('mainCanvas');
+const ctx = mainCanvas.getContext('2d');
+
+// ═══════════════════════════════════════════════════════════════════════
+// Grid
+// ═══════════════════════════════════════════════════════════════════════
+function initGrid() {
+    grid = new Array(gridW * gridH).fill(EMPTY);
+    startPos = null;
+    endPos = null;
+}
+
+function idx(x, y) { return y * gridW + x; }
+function inBounds(x, y) { return x >= 0 && x < gridW && y >= 0 && y < gridH; }
+
+function clearPath() {
+    for (let i = 0; i < grid.length; i++) {
+        if (grid[i] === VISITED || grid[i] === FRONTIER || grid[i] === PATH)
+            grid[i] = EMPTY;
+    }
+}
+
+function clearAll() {
+    grid.fill(EMPTY);
+    startPos = null;
+    endPos = null;
+    appState = 'idle';
+    updateStats(0, 0, 0);
+    setStatus('idle', 'Idle');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Rendering
+// ═══════════════════════════════════════════════════════════════════════
+let cellSize = 16;
+
+function calcCellSize(canvas, w, h) {
+    const areaW = canvas.parentElement.clientWidth - 40;
+    const areaH = canvas.parentElement.clientHeight - 40;
+    return Math.max(2, Math.floor(Math.min(areaW / w, areaH / h)));
+}
+
+function resizeCanvas() {
+    cellSize = calcCellSize(mainCanvas, gridW, gridH);
+    mainCanvas.width = gridW * cellSize;
+    mainCanvas.height = gridH * cellSize;
+    drawGrid(ctx, grid, gridW, gridH, cellSize);
+}
+
+function drawGrid(context, g, w, h, cs) {
+    const margin = Math.max(1, Math.floor(cs * 0.08));
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            context.fillStyle = COLORS[g[idx(x, y)]] || '#1a1d26';
+            context.fillRect(x * cs + margin, y * cs + margin, cs - margin * 2, cs - margin * 2);
+        }
+    }
+}
+
+function drawCell(context, x, y, cs) {
+    const margin = Math.max(1, Math.floor(cs * 0.08));
+    context.fillStyle = COLORS[grid[idx(x, y)]] || '#1a1d26';
+    context.fillRect(x * cs + margin, y * cs + margin, cs - margin * 2, cs - margin * 2);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Maze Generators
+// ═══════════════════════════════════════════════════════════════════════
+function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function generatePrim() {
+    const snaps = [];
+    grid.fill(WALL);
+    const sx = 1, sy = 1;
+    grid[idx(sx, sy)] = EMPTY;
+    snaps.push({ i: idx(sx, sy), s: EMPTY });
+
+    const walls = [];
+    const addWalls = (x, y) => {
+        for (const [dx, dy] of [[0,-2],[0,2],[-2,0],[2,0]]) {
+            const nx = x+dx, ny = y+dy;
+            if (inBounds(nx, ny) && grid[idx(nx, ny)] === WALL)
+                walls.push([nx, ny, x, y]);
+        }
+    };
+    addWalls(sx, sy);
+
+    while (walls.length > 0) {
+        const ri = Math.floor(Math.random() * walls.length);
+        const [wx, wy, fx, fy] = walls[ri];
+        walls.splice(ri, 1);
+        if (grid[idx(wx, wy)] === WALL) {
+            const mx = (wx + fx) >> 1, my = (wy + fy) >> 1;
+            grid[idx(mx, my)] = EMPTY;
+            grid[idx(wx, wy)] = EMPTY;
+            snaps.push({ i: idx(mx, my), s: EMPTY });
+            snaps.push({ i: idx(wx, wy), s: EMPTY });
+            addWalls(wx, wy);
+        }
+    }
+    return snaps;
+}
+
+function generateBacktracking() {
+    const snaps = [];
+    grid.fill(WALL);
+    const stack = [[1, 1]];
+    grid[idx(1, 1)] = EMPTY;
+    snaps.push({ i: idx(1, 1), s: EMPTY });
+
+    while (stack.length > 0) {
+        const [cx, cy] = stack[stack.length - 1];
+        const neighbors = [];
+        for (const [dx, dy] of [[0,-2],[0,2],[-2,0],[2,0]]) {
+            const nx = cx+dx, ny = cy+dy;
+            if (inBounds(nx, ny) && grid[idx(nx, ny)] === WALL)
+                neighbors.push([nx, ny]);
+        }
+        if (neighbors.length === 0) {
+            stack.pop();
+            continue;
+        }
+        const [nx, ny] = neighbors[Math.floor(Math.random() * neighbors.length)];
+        const mx = (cx + nx) >> 1, my = (cy + ny) >> 1;
+        grid[idx(mx, my)] = EMPTY;
+        grid[idx(nx, ny)] = EMPTY;
+        snaps.push({ i: idx(mx, my), s: EMPTY });
+        snaps.push({ i: idx(nx, ny), s: EMPTY });
+        stack.push([nx, ny]);
+    }
+    return snaps;
+}
+
+function generateCellular() {
+    const snaps = [];
+    const fill = 0.45;
+    for (let i = 0; i < grid.length; i++) {
+        grid[i] = Math.random() < fill ? WALL : EMPTY;
+    }
+    // Border walls
+    for (let x = 0; x < gridW; x++) { grid[idx(x, 0)] = WALL; grid[idx(x, gridH-1)] = WALL; }
+    for (let y = 0; y < gridH; y++) { grid[idx(0, y)] = WALL; grid[idx(gridW-1, y)] = WALL; }
+
+    for (let iter = 0; iter < 5; iter++) {
+        const next = grid.slice();
+        for (let y = 1; y < gridH-1; y++) {
+            for (let x = 1; x < gridW-1; x++) {
+                let walls = 0;
+                for (let dy = -1; dy <= 1; dy++)
+                    for (let dx = -1; dx <= 1; dx++)
+                        if ((dx || dy) && grid[idx(x+dx, y+dy)] === WALL) walls++;
+                next[idx(x, y)] = walls >= 5 ? WALL : EMPTY;
+            }
+        }
+        for (let i = 0; i < grid.length; i++) {
+            if (grid[i] !== next[i]) snaps.push({ i, s: next[i] });
+            grid[i] = next[i];
+        }
+    }
+    return snaps;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Pathfinders
+// ═══════════════════════════════════════════════════════════════════════
+function getNeighbors(x, y, diagonal) {
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    if (diagonal) dirs.push([1,1],[-1,1],[1,-1],[-1,-1]);
+    const result = [];
+    for (const [dx, dy] of dirs) {
+        const nx = x+dx, ny = y+dy;
+        if (inBounds(nx, ny) && grid[idx(nx, ny)] !== WALL) {
+            if (diagonal && dx !== 0 && dy !== 0) {
+                if (grid[idx(x+dx, y)] === WALL || grid[idx(x, y+dy)] === WALL) continue;
+            }
+            result.push([nx, ny, Math.abs(dx)+Math.abs(dy) > 1 ? 1.414 : 1.0]);
+        }
+    }
+    return result;
+}
+
+function heuristicFn(type, ax, ay, bx, by) {
+    const dx = Math.abs(ax-bx), dy = Math.abs(ay-by);
+    if (type === 'manhattan') return dx + dy;
+    if (type === 'euclidean') return Math.sqrt(dx*dx + dy*dy);
+    return Math.max(dx, dy); // chebyshev
+}
+
+function reconstructPath(cameFrom, endI) {
+    const path = [];
+    let cur = endI;
+    while (cur !== undefined && cur !== -1) {
+        path.push(cur);
+        cur = cameFrom[cur];
+    }
+    return path.reverse();
+}
+
+function solveBFS(g, w, h, sPos, ePos, diagonal) {
+    const snaps = [];
+    const si = sPos[1]*w+sPos[0], ei = ePos[1]*w+ePos[0];
+    const visited = new Uint8Array(w*h);
+    const cameFrom = new Int32Array(w*h).fill(-1);
+    const queue = [si];
+    visited[si] = 1;
+
+    while (queue.length > 0) {
+        const cur = queue.shift();
+        const cx = cur % w, cy = (cur / w) | 0;
+        if (cur === ei) {
+            const path = reconstructPath(cameFrom, ei);
+            for (const p of path) snaps.push({ i: p, s: PATH });
+            return snaps;
+        }
+        if (g[cur] !== START) snaps.push({ i: cur, s: VISITED });
+        for (const [nx, ny] of getNeighborsGeneric(g, w, h, cx, cy, diagonal)) {
+            const ni = ny*w+nx;
+            if (!visited[ni]) {
+                visited[ni] = 1;
+                cameFrom[ni] = cur;
+                queue.push(ni);
+                if (g[ni] !== END) snaps.push({ i: ni, s: FRONTIER });
+            }
+        }
+    }
+    return snaps;
+}
+
+function getNeighborsGeneric(g, w, h, x, y, diagonal) {
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    if (diagonal) dirs.push([1,1],[-1,1],[1,-1],[-1,-1]);
+    const result = [];
+    for (const [dx, dy] of dirs) {
+        const nx = x+dx, ny = y+dy;
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h && g[ny*w+nx] !== WALL) {
+            if (diagonal && dx !== 0 && dy !== 0) {
+                if (g[y*w+(x+dx)] === WALL || g[(y+dy)*w+x] === WALL) continue;
+            }
+            result.push([nx, ny, Math.abs(dx)+Math.abs(dy) > 1 ? 1.414 : 1.0]);
+        }
+    }
+    return result;
+}
+
+// MinHeap for priority queue
+class MinHeap {
+    constructor() { this.data = []; }
+    push(item) { this.data.push(item); this._up(this.data.length - 1); }
+    pop() {
+        const top = this.data[0];
+        const last = this.data.pop();
+        if (this.data.length > 0) { this.data[0] = last; this._down(0); }
+        return top;
+    }
+    get size() { return this.data.length; }
+    _up(i) {
+        while (i > 0) {
+            const p = (i - 1) >> 1;
+            if (this.data[p][0] <= this.data[i][0]) break;
+            [this.data[p], this.data[i]] = [this.data[i], this.data[p]];
+            i = p;
+        }
+    }
+    _down(i) {
+        const n = this.data.length;
+        while (true) {
+            let s = i, l = 2*i+1, r = 2*i+2;
+            if (l < n && this.data[l][0] < this.data[s][0]) s = l;
+            if (r < n && this.data[r][0] < this.data[s][0]) s = r;
+            if (s === i) break;
+            [this.data[s], this.data[i]] = [this.data[i], this.data[s]];
+            i = s;
+        }
+    }
+}
+
+function solveDijkstra(g, w, h, sPos, ePos, diagonal) {
+    const snaps = [];
+    const si = sPos[1]*w+sPos[0], ei = ePos[1]*w+ePos[0];
+    const dist = new Float64Array(w*h).fill(Infinity);
+    const cameFrom = new Int32Array(w*h).fill(-1);
+    const visited = new Uint8Array(w*h);
+    dist[si] = 0;
+    const pq = new MinHeap();
+    pq.push([0, si]);
+
+    while (pq.size > 0) {
+        const [d, cur] = pq.pop();
+        if (visited[cur]) continue;
+        visited[cur] = 1;
+        const cx = cur % w, cy = (cur / w) | 0;
+        if (cur === ei) {
+            const path = reconstructPath(cameFrom, ei);
+            for (const p of path) snaps.push({ i: p, s: PATH });
+            return snaps;
+        }
+        if (g[cur] !== START) snaps.push({ i: cur, s: VISITED });
+        for (const [nx, ny, cost] of getNeighborsGeneric(g, w, h, cx, cy, diagonal)) {
+            const ni = ny*w+nx;
+            const nd = d + cost;
+            if (nd < dist[ni]) {
+                dist[ni] = nd;
+                cameFrom[ni] = cur;
+                pq.push([nd, ni]);
+                if (!visited[ni] && g[ni] !== END) snaps.push({ i: ni, s: FRONTIER });
+            }
+        }
+    }
+    return snaps;
+}
+
+function solveAStar(g, w, h, sPos, ePos, diagonal, hType) {
+    const snaps = [];
+    const si = sPos[1]*w+sPos[0], ei = ePos[1]*w+ePos[0];
+    const gScore = new Float64Array(w*h).fill(Infinity);
+    const cameFrom = new Int32Array(w*h).fill(-1);
+    const visited = new Uint8Array(w*h);
+    gScore[si] = 0;
+    const pq = new MinHeap();
+    pq.push([heuristicFn(hType, sPos[0], sPos[1], ePos[0], ePos[1]), si]);
+
+    while (pq.size > 0) {
+        const [, cur] = pq.pop();
+        if (visited[cur]) continue;
+        visited[cur] = 1;
+        const cx = cur % w, cy = (cur / w) | 0;
+        if (cur === ei) {
+            const path = reconstructPath(cameFrom, ei);
+            for (const p of path) snaps.push({ i: p, s: PATH });
+            return snaps;
+        }
+        if (g[cur] !== START) snaps.push({ i: cur, s: VISITED });
+        for (const [nx, ny, cost] of getNeighborsGeneric(g, w, h, cx, cy, diagonal)) {
+            const ni = ny*w+nx;
+            const ng = gScore[cur] + cost;
+            if (ng < gScore[ni]) {
+                gScore[ni] = ng;
+                cameFrom[ni] = cur;
+                const f = ng + heuristicFn(hType, nx, ny, ePos[0], ePos[1]);
+                pq.push([f, ni]);
+                if (!visited[ni] && g[ni] !== END) snaps.push({ i: ni, s: FRONTIER });
+            }
+        }
+    }
+    return snaps;
+}
+
+function solveGreedy(g, w, h, sPos, ePos, diagonal, hType) {
+    const snaps = [];
+    const si = sPos[1]*w+sPos[0], ei = ePos[1]*w+ePos[0];
+    const cameFrom = new Int32Array(w*h).fill(-1);
+    const visited = new Uint8Array(w*h);
+    const pq = new MinHeap();
+    pq.push([heuristicFn(hType, sPos[0], sPos[1], ePos[0], ePos[1]), si]);
+    visited[si] = 1;
+
+    while (pq.size > 0) {
+        const [, cur] = pq.pop();
+        const cx = cur % w, cy = (cur / w) | 0;
+        if (cur === ei) {
+            const path = reconstructPath(cameFrom, ei);
+            for (const p of path) snaps.push({ i: p, s: PATH });
+            return snaps;
+        }
+        if (g[cur] !== START) snaps.push({ i: cur, s: VISITED });
+        for (const [nx, ny] of getNeighborsGeneric(g, w, h, cx, cy, diagonal)) {
+            const ni = ny*w+nx;
+            if (!visited[ni]) {
+                visited[ni] = 1;
+                cameFrom[ni] = cur;
+                const h = heuristicFn(hType, nx, ny, ePos[0], ePos[1]);
+                pq.push([h, ni]);
+                if (g[ni] !== END) snaps.push({ i: ni, s: FRONTIER });
+            }
+        }
+    }
+    return snaps;
+}
+
+function runSolver(algoName, g, w, h, sPos, ePos, diagonal, hType) {
+    switch(algoName) {
+        case 'bfs':      return solveBFS(g, w, h, sPos, ePos, diagonal);
+        case 'dijkstra':  return solveDijkstra(g, w, h, sPos, ePos, diagonal);
+        case 'astar':     return solveAStar(g, w, h, sPos, ePos, diagonal, hType);
+        case 'greedy':    return solveGreedy(g, w, h, sPos, ePos, diagonal, hType);
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Animation
+// ═══════════════════════════════════════════════════════════════════════
+function startAnimation(snaps, isGeneration, targetGrid, targetCtx, targetW, targetH, targetCs, onDone) {
+    if (animTimer) clearInterval(animTimer);
+    snapshots = snaps;
+    snapIdx = 0;
+    const speed = parseInt(document.getElementById('speed').value);
+
+    if (!isGeneration) {
+        appState = 'solving';
+        setStatus('running', 'Solving...');
+    } else {
+        appState = 'generating';
+        setStatus('running', 'Generating...');
+    }
+
+    let nodesExplored = 0, pathLen = 0;
+    const t0 = performance.now();
+
+    const applyStep = () => {
+        if (snapIdx >= snapshots.length) {
+            if (animTimer) clearInterval(animTimer);
+            animTimer = null;
+            const elapsed = performance.now() - t0;
+            if (!isGeneration) {
+                appState = 'solved';
+                setStatus('done', 'Solved');
+                updateStats(nodesExplored, pathLen, elapsed.toFixed(1));
+            } else {
+                appState = 'ready';
+                setStatus('done', 'Ready');
+            }
+            if (onDone) onDone(nodesExplored, pathLen);
+            return;
+        }
+
+        const batchSize = speed <= 0 ? snapshots.length - snapIdx : Math.max(1, Math.ceil(2 / Math.max(1, speed)));
+        for (let b = 0; b < batchSize && snapIdx < snapshots.length; b++, snapIdx++) {
+            const snap = snapshots[snapIdx];
+            const curState = targetGrid[snap.i];
+            if (curState === START || curState === END) continue;
+            targetGrid[snap.i] = snap.s;
+
+            if (!isGeneration) {
+                if (snap.s === VISITED) nodesExplored++;
+                if (snap.s === PATH) pathLen++;
+            }
+
+            // Draw cell
+            const x = snap.i % targetW, y = (snap.i / targetW) | 0;
+            const margin = Math.max(1, Math.floor(targetCs * 0.08));
+            targetCtx.fillStyle = COLORS[snap.s];
+            targetCtx.fillRect(x * targetCs + margin, y * targetCs + margin, targetCs - margin * 2, targetCs - margin * 2);
+        }
+
+        if (!isGeneration) updateStats(nodesExplored, pathLen, (performance.now() - t0).toFixed(1));
+
+        if (speed <= 0) {
+            // instant — already did all
+            if (animTimer) clearInterval(animTimer);
+            animTimer = null;
+            const elapsed = performance.now() - t0;
+            if (!isGeneration) {
+                appState = 'solved';
+                setStatus('done', 'Solved');
+                updateStats(nodesExplored, pathLen, elapsed.toFixed(1));
+            } else {
+                appState = 'ready';
+                setStatus('done', 'Ready');
+            }
+            if (onDone) onDone(nodesExplored, pathLen);
+        }
+    };
+
+    if (speed <= 0) {
+        applyStep();
+    } else {
+        animTimer = setInterval(applyStep, Math.max(1, speed));
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// UI Wiring
+// ═══════════════════════════════════════════════════════════════════════
+function updateStats(nodes, path, time) {
+    document.getElementById('statNodes').textContent = nodes;
+    document.getElementById('statPath').textContent = path;
+    document.getElementById('statTime').textContent = time;
+    document.getElementById('statState').textContent =
+        appState === 'idle' ? 'Idle' :
+        appState === 'generating' ? 'Gen...' :
+        appState === 'ready' ? 'Ready' :
+        appState === 'solving' ? 'Solving' : 'Solved';
+}
+
+function setStatus(type, text) {
+    const dot = document.getElementById('statusDot');
+    dot.className = 'status-dot ' + (type === 'running' ? 'running' : type === 'done' ? 'done' : 'idle');
+    document.getElementById('statusText').textContent = text;
+}
+
+function updateSpeedVal() {
+    document.getElementById('speedVal').textContent = document.getElementById('speed').value + 'ms';
+}
+
+function setPaintMode(mode, btn) {
+    paintMode = mode;
+    document.querySelectorAll('.paint-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function toggleComparison() {
+    comparisonMode = !comparisonMode;
+    const toggle = document.getElementById('compToggle');
+    toggle.classList.toggle('on', comparisonMode);
+    document.getElementById('compControls').style.display = comparisonMode ? 'block' : 'none';
+}
+
+// Generate
+document.getElementById('btnGenerate').addEventListener('click', () => {
+    if (appState === 'generating' || appState === 'solving') return;
+    if (animTimer) clearInterval(animTimer);
+
+    initGrid();
+    const algo = document.getElementById('mazeAlgo').value;
+    let snaps;
+    if (algo === 'prim') snaps = generatePrim();
+    else if (algo === 'backtrack') snaps = generateBacktracking();
+    else snaps = generateCellular();
+
+    // Reset grid to all walls for animation (except cellular)
+    if (algo !== 'cellular') grid.fill(WALL);
+    else {
+        // re-run to get fresh grid
+        initGrid();
+        if (algo === 'cellular') snaps = generateCellular();
+    }
+
+    // For animation: reset canvas to walls
+    drawGrid(ctx, grid, gridW, gridH, cellSize);
+
+    // Replay via animation but on the actual grid state
+    if (algo !== 'cellular') {
+        grid.fill(WALL);
+        drawGrid(ctx, grid, gridW, gridH, cellSize);
+    } else {
+        // cellular already mutated grid, revert for animation
+        for (const s of snaps) grid[s.i] = (grid[s.i] === WALL ? EMPTY : WALL); // undo last iteration
+    }
+
+    startAnimation(snaps, true, grid, ctx, gridW, gridH, cellSize, () => {
+        appState = 'ready';
+    });
+});
+
+// Solve
+document.getElementById('btnSolve').addEventListener('click', () => {
+    if (!startPos || !endPos) { alert('Place a Start (green) and End (red) point first!'); return; }
+    if (appState === 'generating' || appState === 'solving') return;
+    if (animTimer) clearInterval(animTimer);
+
+    clearPath();
+    drawGrid(ctx, grid, gridW, gridH, cellSize);
+
+    const algo = document.getElementById('pathAlgo').value;
+    const hType = document.getElementById('heuristic').value;
+    const diag = document.getElementById('allowDiag').checked;
+
+    const gridCopy = grid.slice();
+    const snaps = runSolver(algo, gridCopy, gridW, gridH, startPos, endPos, diag, hType);
+
+    clearPath();
+    drawGrid(ctx, grid, gridW, gridH, cellSize);
+    startAnimation(snaps, false, grid, ctx, gridW, gridH, cellSize);
+});
+
+// Compare
+document.getElementById('btnCompare').addEventListener('click', () => {
+    if (!startPos || !endPos) { alert('Place Start and End points first!'); return; }
+    if (animTimer) clearInterval(animTimer);
+
+    clearPath();
+    mainCanvas.style.display = 'none';
+    const compArea = document.getElementById('comparison-area');
+    compArea.style.display = 'flex';
+
+    const algo1 = document.getElementById('compAlgo1').value;
+    const algo2 = document.getElementById('compAlgo2').value;
+    const hType = document.getElementById('heuristic').value;
+    const diag = document.getElementById('allowDiag').checked;
+
+    document.getElementById('comp-label-1').textContent = document.getElementById('compAlgo1').selectedOptions[0].text;
+    document.getElementById('comp-label-2').textContent = document.getElementById('compAlgo2').selectedOptions[0].text;
+
+    const c1 = document.getElementById('compCanvas1');
+    const c2 = document.getElementById('compCanvas2');
+    const ctx1 = c1.getContext('2d');
+    const ctx2 = c2.getContext('2d');
+
+    const compCs = Math.max(2, Math.floor(Math.min(
+        (compArea.clientWidth / 2 - 30) / gridW,
+        (compArea.clientHeight - 60) / gridH
+    )));
+
+    c1.width = gridW * compCs; c1.height = gridH * compCs;
+    c2.width = gridW * compCs; c2.height = gridH * compCs;
+
+    const grid1 = grid.slice();
+    const grid2 = grid.slice();
+
+    drawGrid(ctx1, grid1, gridW, gridH, compCs);
+    drawGrid(ctx2, grid2, gridW, gridH, compCs);
+
+    const snaps1 = runSolver(algo1, grid.slice(), gridW, gridH, startPos, endPos, diag, hType);
+    const snaps2 = runSolver(algo2, grid.slice(), gridW, gridH, startPos, endPos, diag, hType);
+
+    // Animate both simultaneously
+    let si1 = 0, si2 = 0;
+    let n1 = 0, p1 = 0, n2 = 0, p2 = 0;
+    const speed = parseInt(document.getElementById('speed').value);
+    appState = 'solving';
+    setStatus('running', 'Comparing...');
+
+    const tick = () => {
+        const done1 = si1 >= snaps1.length;
+        const done2 = si2 >= snaps2.length;
+        if (done1 && done2) {
+            clearInterval(compTimer);
+            appState = 'solved';
+            setStatus('done', 'Compared');
+            document.getElementById('comp-stats-1').textContent = `${n1} nodes · ${p1} path`;
+            document.getElementById('comp-stats-2').textContent = `${n2} nodes · ${p2} path`;
+            return;
+        }
+
+        const batch = speed <= 0 ? Math.max(snaps1.length, snaps2.length) : Math.max(1, Math.ceil(2 / Math.max(1, speed)));
+        for (let b = 0; b < batch; b++) {
+            if (si1 < snaps1.length) {
+                const s = snaps1[si1++];
+                if (grid1[s.i] !== START && grid1[s.i] !== END) {
+                    grid1[s.i] = s.s;
+                    const x = s.i % gridW, y = (s.i / gridW) | 0;
+                    const m = Math.max(1, Math.floor(compCs * 0.08));
+                    ctx1.fillStyle = COLORS[s.s];
+                    ctx1.fillRect(x*compCs+m, y*compCs+m, compCs-m*2, compCs-m*2);
+                    if (s.s === VISITED) n1++;
+                    if (s.s === PATH) p1++;
+                }
+            }
+            if (si2 < snaps2.length) {
+                const s = snaps2[si2++];
+                if (grid2[s.i] !== START && grid2[s.i] !== END) {
+                    grid2[s.i] = s.s;
+                    const x = s.i % gridW, y = (s.i / gridW) | 0;
+                    const m = Math.max(1, Math.floor(compCs * 0.08));
+                    ctx2.fillStyle = COLORS[s.s];
+                    ctx2.fillRect(x*compCs+m, y*compCs+m, compCs-m*2, compCs-m*2);
+                    if (s.s === VISITED) n2++;
+                    if (s.s === PATH) p2++;
+                }
+            }
+        }
+        document.getElementById('comp-stats-1').textContent = `${n1} nodes · ${p1} path`;
+        document.getElementById('comp-stats-2').textContent = `${n2} nodes · ${p2} path`;
+    };
+
+    let compTimer;
+    if (speed <= 0) { tick(); }
+    else { compTimer = setInterval(tick, Math.max(1, speed)); }
+});
+
+// Clear Path
+document.getElementById('btnClearPath').addEventListener('click', () => {
+    if (animTimer) clearInterval(animTimer);
+    clearPath();
+    mainCanvas.style.display = '';
+    document.getElementById('comparison-area').style.display = 'none';
+    drawGrid(ctx, grid, gridW, gridH, cellSize);
+    if (appState === 'solved') appState = 'ready';
+    setStatus('idle', appState === 'ready' ? 'Ready' : 'Idle');
+});
+
+// Reset
+document.getElementById('btnReset').addEventListener('click', () => {
+    if (animTimer) clearInterval(animTimer);
+    mainCanvas.style.display = '';
+    document.getElementById('comparison-area').style.display = 'none';
+    clearAll();
+    drawGrid(ctx, grid, gridW, gridH, cellSize);
+});
+
+// Grid size sliders
+document.getElementById('gridW').addEventListener('input', (e) => {
+    gridW = parseInt(e.target.value);
+    if (gridW % 2 === 0) gridW++;
+    document.getElementById('gridWVal').textContent = gridW;
+    initGrid();
+    resizeCanvas();
+    appState = 'idle';
+    setStatus('idle', 'Idle');
+});
+document.getElementById('gridH').addEventListener('input', (e) => {
+    gridH = parseInt(e.target.value);
+    if (gridH % 2 === 0) gridH++;
+    document.getElementById('gridHVal').textContent = gridH;
+    initGrid();
+    resizeCanvas();
+    appState = 'idle';
+    setStatus('idle', 'Idle');
+});
+
+document.getElementById('speed').addEventListener('input', updateSpeedVal);
+
+// ═══════════════════════════════════════════════════════════════════════
+// Mouse Painting
+// ═══════════════════════════════════════════════════════════════════════
+let isDrawing = false;
+let isErasing = false;
+
+mainCanvas.addEventListener('mousedown', (e) => {
+    if (appState === 'generating' || appState === 'solving') return;
+    if (e.button === 0) isDrawing = true;
+    if (e.button === 2) isErasing = true;
+    paintAt(e);
+});
+
+mainCanvas.addEventListener('mousemove', (e) => {
+    const rect = mainCanvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / cellSize);
+    const y = Math.floor((e.clientY - rect.top) / cellSize);
+    document.getElementById('hoverCoord').textContent = inBounds(x, y) ? `(${x}, ${y})` : '';
+    if (isDrawing || isErasing) paintAt(e);
+});
+
+mainCanvas.addEventListener('mouseup', () => { isDrawing = false; isErasing = false; });
+mainCanvas.addEventListener('mouseleave', () => { isDrawing = false; isErasing = false; });
+mainCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function paintAt(e) {
+    const rect = mainCanvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / cellSize);
+    const y = Math.floor((e.clientY - rect.top) / cellSize);
+    if (!inBounds(x, y)) return;
+
+    if (appState === 'solved') {
+        clearPath();
+        drawGrid(ctx, grid, gridW, gridH, cellSize);
+        appState = 'ready';
+    }
+
+    const i = idx(x, y);
+    if (isErasing) {
+        if (grid[i] === WALL) {
+            grid[i] = EMPTY;
+            drawCell(ctx, x, y, cellSize);
+        }
+        return;
+    }
+
+    if (paintMode === 'wall') {
+        if (grid[i] !== START && grid[i] !== END) {
+            grid[i] = WALL;
+            drawCell(ctx, x, y, cellSize);
+        }
+    } else if (paintMode === 'start') {
+        if (startPos) {
+            grid[idx(startPos[0], startPos[1])] = EMPTY;
+            drawCell(ctx, startPos[0], startPos[1], cellSize);
+        }
+        startPos = [x, y];
+        grid[i] = START;
+        drawCell(ctx, x, y, cellSize);
+    } else if (paintMode === 'end') {
+        if (endPos) {
+            grid[idx(endPos[0], endPos[1])] = EMPTY;
+            drawCell(ctx, endPos[0], endPos[1], cellSize);
+        }
+        endPos = [x, y];
+        grid[i] = END;
+        drawCell(ctx, x, y, cellSize);
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════════════════════════════════
+window.addEventListener('resize', resizeCanvas);
+initGrid();
+resizeCanvas();
+updateSpeedVal();
+</script>
+</body>
+</html>
