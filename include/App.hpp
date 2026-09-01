@@ -9,9 +9,9 @@
 #include <imgui.h>
 #include <imgui-SFML.h>
 
-#include <vector>
 #include <memory>
 #include <string>
+#include <vector>
 
 /// Application state machine
 enum class AppState { Idle, Generating, ReadyToSolve, Solving, Solved };
@@ -44,7 +44,7 @@ private:
 
     // ── Helpers ──────────────────────────────────────────────────────────
     void recalcCellSize();
-    std::pair<int,int> mouseToCellCoords(int mx, int my) const;
+    [[nodiscard]] std::pair<int,int> mouseToCellCoords(int mx, int my) const;
 
     // ── Data ─────────────────────────────────────────────────────────────
     sf::RenderWindow m_window;
@@ -100,4 +100,10 @@ private:
     std::vector<std::unique_ptr<IPathfinder>>    m_pathAlgos;
 
     static constexpr float UI_PANEL_WIDTH = 280.0f;
+
+#ifdef PATHFORGE_VERSION
+    static constexpr const char* VERSION = PATHFORGE_VERSION;
+#else
+    static constexpr const char* VERSION = "dev";
+#endif
 };

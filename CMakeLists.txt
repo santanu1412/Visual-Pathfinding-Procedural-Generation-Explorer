@@ -1,9 +1,25 @@
 cmake_minimum_required(VERSION 3.14)
-project(PathForge LANGUAGES CXX)
+project(PathForge
+    VERSION   1.0.0
+    LANGUAGES CXX
+)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# ── Compiler warnings ───────────────────────────────────────────────────────
+if(MSVC)
+    add_compile_options(/W4 /permissive-)
+else()
+    add_compile_options(
+        -Wall -Wextra -Wpedantic
+        -Wshadow -Wconversion -Wsign-conversion
+        -Wnon-virtual-dtor -Wold-style-cast
+        -Woverloaded-virtual -Wnull-dereference
+    )
+endif()
 
 include(FetchContent)
 
@@ -47,9 +63,25 @@ add_executable(PathForge ${SOURCES})
 
 target_include_directories(PathForge PRIVATE include)
 
+target_compile_definitions(PathForge PRIVATE
+    PATHFORGE_VERSION="${PROJECT_VERSION}"
+)
+
 target_link_libraries(PathForge PRIVATE
     SFML::Graphics
     SFML::Window
     SFML::System
     ImGui-SFML::ImGui-SFML
 )
+
+# ── Install ──────────────────────────────────────────────────────────────────
+include(GNUInstallDirs)
+install(TARGETS PathForge
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+
+# ── Testing (opt-in via -DBUILD_TESTING=ON) ──────────────────────────────────
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

@@ -1,13 +1,14 @@
 #pragma once
 #include "IPathfinder.hpp"
-#include <string>
 #include <cmath>
 #include <functional>
+#include <numbers>
+#include <string>
 
 /// Heuristic functions for A* and Greedy Best-First
 enum class Heuristic { Manhattan, Euclidean, Chebyshev };
 
-inline float heuristicCost(int x1, int y1, int x2, int y2, Heuristic h) {
+[[nodiscard]] inline float heuristicCost(int x1, int y1, int x2, int y2, Heuristic h) {
     int dx = std::abs(x1 - x2), dy = std::abs(y1 - y2);
     switch (h) {
         case Heuristic::Manhattan:  return static_cast<float>(dx + dy);
@@ -20,29 +21,29 @@ inline float heuristicCost(int x1, int y1, int x2, int y2, Heuristic h) {
 // ─── BFS ────────────────────────────────────────────────────────────────────
 class BFSPathfinder : public IPathfinder {
 public:
-    std::vector<CellStateChange> solve(const Grid& grid, bool allowDiagonal) override;
-    std::string name() const override { return "BFS"; }
+    [[nodiscard]] std::vector<CellStateChange> solve(const Grid& grid, bool allowDiagonal) override;
+    [[nodiscard]] std::string name() const override { return "BFS"; }
 };
 
 // ─── Dijkstra ───────────────────────────────────────────────────────────────
 class DijkstraPathfinder : public IPathfinder {
 public:
-    std::vector<CellStateChange> solve(const Grid& grid, bool allowDiagonal) override;
-    std::string name() const override { return "Dijkstra"; }
+    [[nodiscard]] std::vector<CellStateChange> solve(const Grid& grid, bool allowDiagonal) override;
+    [[nodiscard]] std::string name() const override { return "Dijkstra"; }
 };
 
 // ─── A* ─────────────────────────────────────────────────────────────────────
 class AStarPathfinder : public IPathfinder {
 public:
     Heuristic heuristic = Heuristic::Manhattan;
-    std::vector<CellStateChange> solve(const Grid& grid, bool allowDiagonal) override;
-    std::string name() const override { return "A*"; }
+    [[nodiscard]] std::vector<CellStateChange> solve(const Grid& grid, bool allowDiagonal) override;
+    [[nodiscard]] std::string name() const override { return "A*"; }
 };
 
 // ─── Greedy Best-First ──────────────────────────────────────────────────────
 class GreedyBFSPathfinder : public IPathfinder {
 public:
     Heuristic heuristic = Heuristic::Manhattan;
-    std::vector<CellStateChange> solve(const Grid& grid, bool allowDiagonal) override;
-    std::string name() const override { return "Greedy Best-First"; }
+    [[nodiscard]] std::vector<CellStateChange> solve(const Grid& grid, bool allowDiagonal) override;
+    [[nodiscard]] std::string name() const override { return "Greedy Best-First"; }
 };

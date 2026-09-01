@@ -6,4 +6,6 @@
 struct CellStateChange {
     size_t    idx;
     CellState newState;
+
+    [[nodiscard]] constexpr bool operator==(const CellStateChange&) const = default;
 };

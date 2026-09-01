@@ -1,12 +1,13 @@
 #include "Grid.hpp"
 #include <algorithm>
+#include <cassert>
 
 Grid::Grid(int width, int height)
     : m_width(width), m_height(height),
-      m_cells(static_cast<size_t>(width) * height) {}
+      m_cells(static_cast<size_t>(width) * static_cast<size_t>(height)) {}
 
 void Grid::resize(int newWidth, int newHeight) {
-    std::vector<Cell> newCells(static_cast<size_t>(newWidth) * newHeight);
+    std::vector<Cell> newCells(static_cast<size_t>(newWidth) * static_cast<size_t>(newHeight));
     int minW = std::min(m_width, newWidth);
     int minH = std::min(m_height, newHeight);
 
@@ -14,7 +15,7 @@ void Grid::resize(int newWidth, int newHeight) {
     for (int y = 0; y < minH; ++y) {
         for (int x = 0; x < minW; ++x) {
             size_t oldIdx = coordsToIdx(x, y);
-            size_t nIdx   = static_cast<size_t>(y) * newWidth + x;
+            size_t nIdx   = static_cast<size_t>(y) * static_cast<size_t>(newWidth) + static_cast<size_t>(x);
             newCells[nIdx] = m_cells[oldIdx];
             if (newCells[nIdx].state == CellState::Start) newStart = nIdx;
             if (newCells[nIdx].state == CellState::End)   newEnd   = nIdx;
@@ -44,15 +45,19 @@ void Grid::clearPath() {
 }
 
 Cell& Grid::cellAt(int x, int y) {
+    assert(inBounds(x, y) && "cellAt: coordinates out of bounds");
     return m_cells[coordsToIdx(x, y)];
 }
 const Cell& Grid::cellAt(int x, int y) const {
+    assert(inBounds(x, y) && "cellAt: coordinates out of bounds");
     return m_cells[coordsToIdx(x, y)];
 }
 Cell& Grid::cellAt(size_t idx) {
+    assert(idx < m_cells.size() && "cellAt: index out of bounds");
     return m_cells[idx];
 }
 const Cell& Grid::cellAt(size_t idx) const {
+    assert(idx < m_cells.size() && "cellAt: index out of bounds");
     return m_cells[idx];
 }
 

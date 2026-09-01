@@ -1,6 +1,9 @@
 #include "App.hpp"
+#include "JumpPointSearch.hpp"
+#include "KruskalGenerator.hpp"
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Construction
@@ -25,11 +28,13 @@ App::App()
     m_mazeAlgos.push_back(std::make_unique<PrimGenerator>());
     m_mazeAlgos.push_back(std::make_unique<BacktrackingGenerator>());
     m_mazeAlgos.push_back(std::make_unique<CellularAutomataGenerator>());
+    m_mazeAlgos.push_back(std::make_unique<KruskalGenerator>());
 
     m_pathAlgos.push_back(std::make_unique<BFSPathfinder>());
     m_pathAlgos.push_back(std::make_unique<DijkstraPathfinder>());
     m_pathAlgos.push_back(std::make_unique<AStarPathfinder>());
     m_pathAlgos.push_back(std::make_unique<GreedyBFSPathfinder>());
+    m_pathAlgos.push_back(std::make_unique<JumpPointSearchPathfinder>());
 
     recalcCellSize();
 }
@@ -172,7 +177,8 @@ void App::drawUI() {
     ImGui::SetNextWindowPos(ImVec2(m_window.getSize().x - UI_PANEL_WIDTH, 0));
     ImGui::SetNextWindowSize(ImVec2(UI_PANEL_WIDTH, static_cast<float>(m_window.getSize().y)));
 
-    ImGui::Begin("PathForge", nullptr,
+    std::string title = std::string("PathForge v") + VERSION;
+    ImGui::Begin(title.c_str(), nullptr,
                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                  ImGuiWindowFlags_NoCollapse);
 
@@ -244,6 +250,8 @@ void App::drawUI() {
             astar->heuristic = static_cast<Heuristic>(m_heuristicIdx);
         if (auto* gbfs = dynamic_cast<GreedyBFSPathfinder*>(m_pathAlgos[m_pathAlgoIdx].get()))
             gbfs->heuristic = static_cast<Heuristic>(m_heuristicIdx);
+        if (auto* jps = dynamic_cast<JumpPointSearchPathfinder*>(m_pathAlgos[m_pathAlgoIdx].get()))
+            jps->heuristic = static_cast<Heuristic>(m_heuristicIdx);
 
         // Run algorithm on a copy, then animate on the real grid
         Grid copy = m_grid;
@@ -405,6 +413,10 @@ void App::startComparison() {
         g->heuristic = static_cast<Heuristic>(m_heuristicIdx);
     if (auto* g = dynamic_cast<GreedyBFSPathfinder*>(m_pathAlgos[m_compPathAlgoIdx2].get()))
         g->heuristic = static_cast<Heuristic>(m_heuristicIdx);
+    if (auto* j = dynamic_cast<JumpPointSearchPathfinder*>(m_pathAlgos[m_compPathAlgoIdx1].get()))
+        j->heuristic = static_cast<Heuristic>(m_heuristicIdx);
+    if (auto* j = dynamic_cast<JumpPointSearchPathfinder*>(m_pathAlgos[m_compPathAlgoIdx2].get()))
+        j->heuristic = static_cast<Heuristic>(m_heuristicIdx);
 
     // Solve both on copies
     Grid copy1 = m_grid, copy2 = m_grid;

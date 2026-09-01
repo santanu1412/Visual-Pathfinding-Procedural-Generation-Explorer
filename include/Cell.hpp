@@ -16,4 +16,9 @@ enum class CellState : uint8_t {
 struct Cell {
     CellState state = CellState::Empty;
     float     cost  = 1.0f;            // For weighted-terrain stretch goal
+
+    constexpr Cell() = default;
+    constexpr Cell(CellState s, float c = 1.0f) : state(s), cost(c) {}
+
+    [[nodiscard]] constexpr bool operator==(const Cell&) const = default;
 };

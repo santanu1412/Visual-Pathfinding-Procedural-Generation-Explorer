@@ -30,3 +30,8 @@ compile_commands.json
 venv/
 __pycache__/
 *.pyc
+imgui.ini
+.cache/
+Testing/
+out/
+.DS_Store

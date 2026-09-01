@@ -15,7 +15,7 @@ public:
     void drawLegend(sf::RenderTarget& target, float x, float y) const;
 
     /// Returns the color for a given cell state.
-    static sf::Color colorFor(CellState state);
+    [[nodiscard]] static sf::Color colorFor(CellState state);
 
     /// Hover highlight
     void drawHover(sf::RenderTarget& target, int gx, int gy,

@@ -1,10 +1,11 @@
 #include "Pathfinders.hpp"
-#include <queue>
-#include <unordered_map>
-#include <vector>
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
+#include <queue>
+#include <unordered_map>
+#include <vector>
 
 // ── Shared neighbor-enumeration ─────────────────────────────────────────────
 struct Neighbor { size_t idx; float cost; };
@@ -25,7 +26,7 @@ static std::vector<Neighbor> getNeighbors(const Grid& grid, size_t idx, bool dia
 
     if (diagonal) {
         constexpr int diag[][2] = {{-1,-1},{-1,1},{1,-1},{1,1}};
-        static const float SQRT2 = std::sqrt(2.0f);
+        constexpr float SQRT2 = std::numbers::sqrt2_v<float>;
         for (auto [dx, dy] : diag) {
             int nx = x + dx, ny = y + dy;
             if (!grid.inBounds(nx, ny)) continue;
@@ -67,7 +68,7 @@ std::vector<CellStateChange> BFSPathfinder::solve(const Grid& grid, bool allowDi
 
     size_t startIdx = grid.startIdx();
     size_t endIdx   = grid.endIdx();
-    size_t N        = static_cast<size_t>(grid.width()) * grid.height();
+    size_t N        = static_cast<size_t>(grid.width()) * static_cast<size_t>(grid.height());
 
     std::vector<bool> visited(N, false);
     std::unordered_map<size_t, size_t> parent;
@@ -110,7 +111,7 @@ std::vector<CellStateChange> DijkstraPathfinder::solve(const Grid& grid, bool al
 
     size_t startIdx = grid.startIdx();
     size_t endIdx   = grid.endIdx();
-    size_t N        = static_cast<size_t>(grid.width()) * grid.height();
+    size_t N        = static_cast<size_t>(grid.width()) * static_cast<size_t>(grid.height());
 
     std::vector<float> dist(N, std::numeric_limits<float>::infinity());
     std::vector<bool> visited(N, false);
@@ -160,7 +161,7 @@ std::vector<CellStateChange> AStarPathfinder::solve(const Grid& grid, bool allow
 
     size_t startIdx = grid.startIdx();
     size_t endIdx   = grid.endIdx();
-    size_t N        = static_cast<size_t>(grid.width()) * grid.height();
+    size_t N        = static_cast<size_t>(grid.width()) * static_cast<size_t>(grid.height());
 
     auto [ex, ey] = grid.idxToCoords(endIdx);
 
@@ -215,7 +216,7 @@ std::vector<CellStateChange> GreedyBFSPathfinder::solve(const Grid& grid, bool a
 
     size_t startIdx = grid.startIdx();
     size_t endIdx   = grid.endIdx();
-    size_t N        = static_cast<size_t>(grid.width()) * grid.height();
+    size_t N        = static_cast<size_t>(grid.width()) * static_cast<size_t>(grid.height());
 
     auto [ex, ey] = grid.idxToCoords(endIdx);
 

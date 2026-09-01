@@ -1,10 +1,10 @@
 #include "MazeGenerators.hpp"
 #include <algorithm>
-#include <stack>
 #include <random>
+#include <stack>
 
 static std::mt19937& rng() {
-    static std::mt19937 gen(std::random_device{}());
+    thread_local std::mt19937 gen(std::random_device{}());
     return gen;
 }
 
@@ -171,7 +171,7 @@ std::vector<CellStateChange> CellularAutomataGenerator::generate(Grid& grid) {
 
     // Run 4 smoothing iterations
     for (int iter = 0; iter < 4; ++iter) {
-        std::vector<CellState> next(static_cast<size_t>(W) * H);
+        std::vector<CellState> next(static_cast<size_t>(W) * static_cast<size_t>(H));
         for (int y = 0; y < H; ++y) {
             for (int x = 0; x < W; ++x) {
                 size_t idx = grid.coordsToIdx(x, y);
