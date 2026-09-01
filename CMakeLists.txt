@@ -11,9 +11,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # ── Compiler warnings ───────────────────────────────────────────────────────
 if(MSVC)
-    add_compile_options(/W4 /permissive-)
+    set(WARNING_FLAGS /W4 /permissive-)
 else()
-    add_compile_options(
+    set(WARNING_FLAGS
         -Wall -Wextra -Wpedantic
         -Wshadow -Wconversion -Wsign-conversion
         -Wnon-virtual-dtor -Wold-style-cast
@@ -66,6 +66,8 @@ target_include_directories(PathForge PRIVATE include)
 target_compile_definitions(PathForge PRIVATE
     PATHFORGE_VERSION="${PROJECT_VERSION}"
 )
+
+target_compile_options(PathForge PRIVATE ${WARNING_FLAGS})
 
 target_link_libraries(PathForge PRIVATE
     SFML::Graphics
